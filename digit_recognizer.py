@@ -25,11 +25,11 @@ NETWORK ARCHITECTURE
 
 SETUP (run once)
 ----------------
-    pip install numpy scikit-learn
+    pip install -r requirements.txt
 
 RUN
 ---
-    python my.py
+    python digit_recognizer.py
 =============================================================================
 """
 
@@ -39,9 +39,10 @@ import numpy as np
 from sklearn.datasets import load_digits
 from sklearn.model_selection import train_test_split
 
-
-# Make results reproducible (same "random" numbers every run).
-rng = np.random.default_rng(42)
+# Make results reproducible (same "random" numbers every run). train() makes
+# its own generator from this seed, so the result does not depend on anything
+# that ran before it.
+SEED = 42
 
 
 # --------------------------------------------------------------------------
@@ -75,7 +76,9 @@ def one_hot(labels, num_classes):
 # The neural network
 # --------------------------------------------------------------------------
 class NeuralNetwork:
-    def __init__(self, n_inputs: int, n_hidden: int, n_outputs: int):
+    def __init__(self, n_inputs: int, n_hidden: int, n_outputs: int,
+                 rng: np.random.Generator | None = None):
+        rng = rng if rng is not None else np.random.default_rng(SEED)
         # He initialisation keeps signal from vanishing/exploding through ReLU.
         self.W1 = rng.standard_normal((n_inputs, n_hidden)) * np.sqrt(2 / n_inputs)
         self.b1 = np.zeros((1, n_hidden))
@@ -141,7 +144,11 @@ def ascii_art(image_8x8):
 # --------------------------------------------------------------------------
 # Train and evaluate
 # --------------------------------------------------------------------------
-def main() -> None:
+def train(epochs: int = 60, batch_size: int = 32, learning_rate: float = 0.5,
+          log=print) -> dict:
+    """Train on the digits set and score on the held-out images."""
+    rng = np.random.default_rng(SEED)
+
     # 1) Load real handwritten-digit images (1,797 of them, 8x8 pixels each).
     digits = load_digits()
     X = digits.data / 16.0          # scale pixel values from 0-16 to 0-1
@@ -152,14 +159,11 @@ def main() -> None:
     )
     Y_train = one_hot(y_train, 10)
 
-    print(f"Training images: {X_train.shape[0]}   Test images: {X_test.shape[0]}")
-    print("Training a neural network from scratch...\n")
+    log(f"Training images: {X_train.shape[0]}   Test images: {X_test.shape[0]}")
+    log("Training a neural network from scratch...\n")
 
     # 2) Build the network and train it with mini-batch gradient descent.
-    net = NeuralNetwork(n_inputs=64, n_hidden=64, n_outputs=10)
-    epochs = 60
-    batch_size = 32
-    learning_rate = 0.5
+    net = NeuralNetwork(n_inputs=64, n_hidden=64, n_outputs=10, rng=rng)
 
     for epoch in range(1, epochs + 1):
         # Shuffle the training data each epoch.
@@ -177,12 +181,19 @@ def main() -> None:
         if epoch % 10 == 0 or epoch == 1:
             train_loss = cross_entropy(net.forward(X_train), Y_train)
             train_acc = accuracy(net.predict(X_train), y_train)
-            print(f"  epoch {epoch:>3}/{epochs} | "
-                  f"loss {train_loss:.3f} | train accuracy {train_acc:.1%}")
+            log(f"  epoch {epoch:>3}/{epochs} | "
+                f"loss {train_loss:.3f} | train accuracy {train_acc:.1%}")
 
     # 3) Final score on images the network has NEVER seen.
     test_acc = accuracy(net.predict(X_test), y_test)
-    print(f"\nFINAL TEST ACCURACY: {test_acc:.1%}  "
+    return {"net": net, "test_accuracy": float(test_acc),
+            "X_test": X_test, "y_test": y_test}
+
+
+def main() -> None:
+    result = train()
+    net, X_test, y_test = result["net"], result["X_test"], result["y_test"]
+    print(f"\nFINAL TEST ACCURACY: {result['test_accuracy']:.1%}  "
           f"(on {X_test.shape[0]} unseen images)")
 
     # 4) Show a few predictions so you can see it in action.

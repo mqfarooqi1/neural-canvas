@@ -1,15 +1,11 @@
-# Python
 __pycache__/
 *.py[cod]
-*.egg-info/
 .venv/
 venv/
 env/
-
-# OS / editor
+.pytest_cache/
+.ruff_cache/
+.vscode/
+.idea/
 .DS_Store
 Thumbs.db
-
-# R (pre-existing project files)
-.Rhistory
-.Rproj.user/

@@ -22,26 +22,27 @@ WHAT YOU SEE
 
 SETUP (run once)
 ----------------
-    pip install sentence-transformers scikit-learn matplotlib
+    pip install -r requirements.txt
 
 RUN
 ---
-    python rag_visual.py
+    python rag_visual.py              # saves the images, then opens the first
+    python rag_visual.py --no-show    # saves the images only
 
-A high-resolution image is saved for every example query into  visuals/ ,
-and the first one is opened in a window.
+A high-resolution image is saved for every example query into  visuals/ .
 =============================================================================
 """
 
 from __future__ import annotations
 
-import os
-import numpy as np
-import matplotlib.pyplot as plt
-from matplotlib.patches import FancyBboxPatch
-from sklearn.decomposition import PCA
-from sentence_transformers import SentenceTransformer, util
+import argparse
+from pathlib import Path
 
+import matplotlib.pyplot as plt
+import numpy as np
+from sklearn.decomposition import PCA
+
+from embeddings import embed
 
 # --------------------------------------------------------------------------
 # Look & feel
@@ -51,7 +52,7 @@ FG       = "#e6edf3"     # light text
 ACCENT   = "#f5c542"     # gold (the query)
 GRID     = "#21262d"
 CMAP     = "plasma"      # similarity colour map (dark purple -> bright yellow)
-OUT_DIR  = "visuals"
+OUT_DIR  = Path(__file__).resolve().parent / "visuals"
 TOP_K    = 3             # how many documents RAG retrieves
 
 
@@ -98,16 +99,16 @@ EXAMPLE_QUERIES = [
 # --------------------------------------------------------------------------
 # Embed the library once and flatten it to 2D for plotting.
 # --------------------------------------------------------------------------
-def build_space(model: SentenceTransformer):
-    doc_vecs = model.encode(CORPUS, convert_to_numpy=True, normalize_embeddings=True)
+def build_space():
+    doc_vecs = embed(CORPUS)
     pca = PCA(n_components=2, random_state=0).fit(doc_vecs)
     doc_xy = pca.transform(doc_vecs)
     return doc_vecs, pca, doc_xy
 
 
-def retrieve(model, query, doc_vecs):
+def retrieve(query, doc_vecs):
     """Return cosine similarities and the indices of the top matches."""
-    q = model.encode([query], convert_to_numpy=True, normalize_embeddings=True)
+    q = embed([query])
     sims = (doc_vecs @ q[0])                       # cosine sim (vectors are unit length)
     order = np.argsort(sims)[::-1]
     return sims, order, q
@@ -136,7 +137,7 @@ def draw(query, sims, order, doc_xy, pca, q_vec, index, total):
     topk = order[:TOP_K]
 
     # Glowing beams from the query to each retrieved document.
-    for rank, idx in enumerate(topk):
+    for idx in topk:
         x = [q_xy[0], doc_xy[idx, 0]]
         y = [q_xy[1], doc_xy[idx, 1]]
         for lw, a in [(7, 0.06), (4, 0.12), (2, 0.25), (0.9, 0.7)]:   # halo -> core
@@ -144,7 +145,6 @@ def draw(query, sims, order, doc_xy, pca, q_vec, index, total):
                     solid_capstyle="round")
 
     # Soft halos around every document (brighter = more relevant).
-    cmap = plt.get_cmap(CMAP)
     for size, a in [(1100, 0.05), (650, 0.08), (340, 0.14)]:
         ax.scatter(doc_xy[:, 0], doc_xy[:, 1], s=size * (0.35 + norm),
                    c=norm, cmap=CMAP, alpha=a, zorder=3, edgecolors="none")
@@ -167,7 +167,8 @@ def draw(query, sims, order, doc_xy, pca, q_vec, index, total):
     ax.annotate("  your query", (q_xy[0], q_xy[1]), color=ACCENT,
                 fontsize=11, fontweight="bold", zorder=7)
 
-    ax.set_xticks([]); ax.set_yticks([])
+    ax.set_xticks([])
+    ax.set_yticks([])
     for spine in ax.spines.values():
         spine.set_color(GRID)
     cb = fig.colorbar(sc, ax=ax, fraction=0.035, pad=0.02)
@@ -186,9 +187,10 @@ def draw(query, sims, order, doc_xy, pca, q_vec, index, total):
     colors = [ACCENT if i in topk else "#3b4252" for i in show]
     ypos = np.arange(len(show))[::-1]
     ax2.barh(ypos, vals, color=colors, height=0.7)
-    for yp, v in zip(ypos, vals):
+    for yp, v in zip(ypos, vals, strict=True):
         ax2.text(v + 0.01, yp, f"{v:.2f}", va="center", color=FG, fontsize=8)
-    ax2.set_yticks(ypos); ax2.set_yticklabels(labels, color=FG, fontsize=8)
+    ax2.set_yticks(ypos)
+    ax2.set_yticklabels(labels, color=FG, fontsize=8)
     ax2.set_xlim(0, 1)
     ax2.tick_params(colors=FG)
     for spine in ax2.spines.values():
@@ -208,35 +210,39 @@ def draw(query, sims, order, doc_xy, pca, q_vec, index, total):
     fig.suptitle("SEMANTIC SPACE EXPLORER", color=ACCENT, fontsize=20,
                  fontweight="bold", x=0.012, ha="left", y=0.985)
 
-    os.makedirs(OUT_DIR, exist_ok=True)
-    path = os.path.join(OUT_DIR, f"rag_query_{index}.png")
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    path = OUT_DIR / f"rag_query_{index}.png"
     fig.savefig(path, dpi=130, facecolor=BG, bbox_inches="tight")
     print(f"  saved {path}")
     return fig
 
 
 # --------------------------------------------------------------------------
-def main() -> None:
-    print("Loading embedding model... (first run downloads ~90 MB)")
-    model = SentenceTransformer("all-MiniLM-L6-v2")
-
+def main(show: bool = True) -> None:
+    print("Loading the embedding model... (first run downloads ~90 MB)")
     print("Embedding the document library and building 2D meaning space...")
-    doc_vecs, pca, doc_xy = build_space(model)
+    doc_vecs, pca, doc_xy = build_space()
 
     print(f"\nRendering {len(EXAMPLE_QUERIES)} example queries:\n")
     first_fig = None
     for i, query in enumerate(EXAMPLE_QUERIES, 1):
-        sims, order, q_vec = retrieve(model, query, doc_vecs)
+        sims, order, q_vec = retrieve(query, doc_vecs)
         fig = draw(query, sims, order, doc_xy, pca, q_vec, i, len(EXAMPLE_QUERIES))
-        if first_fig is None:
+        if first_fig is None and show:
             first_fig = fig
         else:
             plt.close(fig)
 
-    print(f"\nAll images are in the '{OUT_DIR}/' folder.")
-    print("Opening the first one... (close the window to finish)")
-    plt.show()
+    print(f"\nAll images are in {OUT_DIR}")
+    if show:
+        # plt.show() waits until the window is closed, which would hang an
+        # automated run; --no-show skips it.
+        print("Opening the first one... (close the window to finish)")
+        plt.show()
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0].strip("= \n"))
+    parser.add_argument("--no-show", action="store_true",
+                        help="save the images without opening a window")
+    main(show=not parser.parse_args().no_show)

@@ -1,7 +1,7 @@
 # Neural Canvas
 
 [![CI](https://github.com/mqfarooqi1/neural-canvas/actions/workflows/ci.yml/badge.svg)](https://github.com/mqfarooqi1/neural-canvas/actions/workflows/ci.yml)
-![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
+![Python 3.11 to 3.14](https://img.shields.io/badge/python-3.11%E2%80%933.14-blue.svg)
 ![MIT licence](https://img.shields.io/badge/License-MIT-blue.svg)
 
 Two small machine-learning demos built from first principles, with every step
@@ -81,7 +81,7 @@ Images for every example question are saved to `visuals/`.
 
 ## Setup
 
-Python 3.11 or later.
+Python 3.11 to 3.14. Python 3.15 is waiting on ONNX Runtime; see Future scope.
 
 ```bash
 pip install -r requirements.txt
@@ -103,6 +103,37 @@ pytest -m "not model"       # skip the one that loads the embedding model
 The tests check the gradients, reproduce the 97.5%, and confirm what each
 example question retrieves with the real model, including the filler result
 above. CI runs them on Linux, Windows and macOS.
+
+---
+
+## Future scope
+
+**Digit recognizer**
+
+- Report accuracy over several random seeds, not just seed 42, so the 97.5%
+  comes with a spread.
+- Show the 9 test digits it gets wrong, and a confusion matrix of the digits it
+  mixes up.
+- Add the next pieces by hand, each measured against the current network:
+  momentum or Adam, L2 regularisation, a convolutional layer.
+- Move from the 8×8 digits to 28×28 MNIST, at the cost of a download.
+
+**Semantic space explorer**
+
+- Add the minimum-similarity cut-off described above, and show it dropping the
+  0.20 filler result.
+- Show how faithful the picture is. Retrieval uses the full 384-dimensional
+  vectors, but the picture is a PCA flattening to 2D, so closeness on screen is
+  only approximate. Reporting how much of the variance the two axes keep, and
+  comparing a non-linear projection such as UMAP, would make that visible.
+- Add keyword search alongside the embeddings (hybrid retrieval) and a
+  re-ranking step, two common upgrades in production RAG systems.
+
+**Python 3.15**
+
+- The digit recognizer's dependencies already have Python 3.15 wheels, but the
+  explorer's embedding model runs on ONNX Runtime, which has none yet (November
+  2026). Add 3.15 to CI once it does.
 
 ---
 

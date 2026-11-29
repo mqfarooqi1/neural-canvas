@@ -26,7 +26,13 @@ the held-out test images right.
 
 ```bash
 python digit_recognizer.py
+python digit_recognizer.py --seeds 42 43 44 45 46
 ```
+
+The five seeds above averaged 97.83% accuracy, with a range of 97.22% to 98.33%.
+Each seed controls the stratified train/test split, initial weights and batch
+order. Test images can recur across splits, so the range describes variation
+across these runs.
 
 | Concept | Where |
 |---|---|
@@ -120,8 +126,6 @@ above. CI runs them on Linux, Windows and macOS.
 
 **Digit recognizer**
 
-- Report accuracy over several random seeds, not just seed 42, so the 97.5%
-  comes with a spread.
 - Show the 9 test digits it gets wrong, and a confusion matrix of the digits it
   mixes up.
 - Add the next pieces by hand, each measured against the current network:

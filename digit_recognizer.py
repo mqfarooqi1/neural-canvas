@@ -35,6 +35,8 @@ RUN
 
 from __future__ import annotations
 
+import argparse
+
 import numpy as np
 from sklearn.datasets import load_digits
 from sklearn.model_selection import train_test_split
@@ -145,9 +147,9 @@ def ascii_art(image_8x8):
 # Train and evaluate
 # --------------------------------------------------------------------------
 def train(epochs: int = 60, batch_size: int = 32, learning_rate: float = 0.5,
-          log=print) -> dict:
+          log=print, *, seed: int = SEED) -> dict:
     """Train on the digits set and score on the held-out images."""
-    rng = np.random.default_rng(SEED)
+    rng = np.random.default_rng(seed)
 
     # 1) Load real handwritten-digit images (1,797 of them, 8x8 pixels each).
     digits = load_digits()
@@ -155,7 +157,7 @@ def train(epochs: int = 60, batch_size: int = 32, learning_rate: float = 0.5,
     y = digits.target              # the correct digit for each image (0-9)
 
     X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42, stratify=y
+        X, y, test_size=0.2, random_state=seed, stratify=y
     )
     Y_train = one_hot(y_train, 10)
 
@@ -191,6 +193,23 @@ def train(epochs: int = 60, batch_size: int = 32, learning_rate: float = 0.5,
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Train and evaluate the NumPy digit recognizer.")
+    parser.add_argument("--seeds", nargs="+", type=int, metavar="SEED",
+                        help="report held-out accuracy for each specified seed")
+    args = parser.parse_args()
+    if args.seeds:
+        if any(seed < 0 or seed >= 2**32 for seed in args.seeds):
+            parser.error("seeds must be integers from 0 to 4294967295")
+        if len(set(args.seeds)) != len(args.seeds):
+            parser.error("specify each seed once")
+        scores = []
+        for seed in args.seeds:
+            score = train(seed=seed, log=lambda message: None)["test_accuracy"]
+            scores.append(score)
+            print(f"Seed {seed}: {score:.2%}")
+        print(f"Mean: {np.mean(scores):.2%} | Range: {min(scores):.2%} to {max(scores):.2%}")
+        return
+
     result = train()
     net, X_test, y_test = result["net"], result["X_test"], result["y_test"]
     print(f"\nFINAL TEST ACCURACY: {result['test_accuracy']:.1%}  "

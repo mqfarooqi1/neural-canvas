@@ -40,6 +40,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.transforms import Bbox
 from sklearn.decomposition import PCA
 
 from embeddings import embed
@@ -117,6 +118,111 @@ def retrieve(query, doc_vecs):
 # --------------------------------------------------------------------------
 # Draw one beautiful frame for a single query.
 # --------------------------------------------------------------------------
+# Where a document's label may go, relative to its point: offset in points,
+# then alignment. Tried in order, nearest first; in a crowded cluster a label
+# can move out into clear space, and the far ones get a leader line.
+_DIRECTIONS = [(0.3, 1, "left", "bottom"), (0.3, -1, "left", "top"),
+               (-0.3, 1, "right", "bottom"), (-0.3, -1, "right", "top"),
+               (1, 0, "left", "center"), (-1, 0, "right", "center")]
+LABEL_SPOTS = [
+    (10, 10, "left", "bottom"), (10, -10, "left", "top"),
+    (-10, 10, "right", "bottom"), (-10, -10, "right", "top"),
+    (0, 18, "center", "bottom"), (0, -18, "center", "top"),
+] + [(dx * d, dy * d, ha, va) for d in (32, 56, 80) for dx, dy, ha, va in _DIRECTIONS]
+
+
+def _area(box: Bbox | None) -> float:
+    return 0.0 if box is None else max(box.width, 0.0) * max(box.height, 0.0)
+
+
+# Where the query's own label may go: under, over, left of or right of the star.
+QUERY_SPOTS = [
+    (0, -20, "center", "top"), (0, 22, "center", "bottom"),
+    (-20, 0, "right", "center"), (20, 0, "left", "center"),
+]
+
+
+def place_labels(fig, ax, topk, doc_xy, q_xy) -> None:
+    """Label the query and the retrieved documents, each in the first spot
+    that stays inside the plot and clear of every point, every beam and every
+    label already placed. If no spot is completely clear, take the one that
+    overlaps least, never one that leaves the plot. Call it once the layout is
+    final: it measures the real text boxes."""
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    frame = ax.get_window_extent(renderer)
+    per_pt = fig.dpi / 72  # pixels per point
+
+    def disc(x: float, y: float, radius_pt: float) -> Bbox:
+        r = radius_pt * per_pt
+        return Bbox.from_extents(x - r, y - r, x + r, y + r)
+
+    def line(x0: float, y0: float, x1: float, y1: float, radius_pt: float) -> list[Bbox]:
+        """A straight line as a row of small discs, so it can be avoided too."""
+        n = max(3, int(np.hypot(x1 - x0, y1 - y0) / (2.5 * radius_pt * per_pt)))
+        return [disc(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, radius_pt)
+                for t in np.linspace(0, 1, n)[1:-1]]
+
+    sx, sy = ax.transData.transform(q_xy)
+    pts = ax.transData.transform(doc_xy)
+    dots = {i: disc(x, y, 12 if i in topk else 8) for i, (x, y) in enumerate(pts)}
+    beams = [d for i in topk for d in line(sx, sy, *pts[i], 3)]
+
+    def best_spot(text, xy, spots, obstacles, style) -> tuple[tuple, Bbox, list[Bbox]]:
+        """obstacles: (box, weight) pairs. Covering the star or another label
+        weighs more than clipping a dim point. A far spot's leader line is
+        scored too, so it does not run through a label already placed."""
+        obs = np.array([o.extents for o, _ in obstacles]).reshape(-1, 4)
+        weights = np.array([w for _, w in obstacles], dtype=float)
+
+        def cost_of(boxes: list[Bbox]) -> float:
+            """Weighted overlap area of boxes with every obstacle, all at once."""
+            if not boxes:
+                return 0.0
+            b = np.array([x.extents for x in boxes])[:, None, :]
+            w = np.minimum(b[..., 2], obs[:, 2]) - np.maximum(b[..., 0], obs[:, 0])
+            h = np.minimum(b[..., 3], obs[:, 3]) - np.maximum(b[..., 1], obs[:, 1])
+            return float((w.clip(0) * h.clip(0) * weights).sum())
+
+        px, py = ax.transData.transform(xy)
+        best = None
+        for spot in spots:
+            dx, dy, ha, va = spot
+            # Measure the text box alone: a leader line's extent would make a
+            # distant spot look as crowded as the point it starts from.
+            probe = ax.annotate(text, xy, xytext=(dx, dy), ha=ha, va=va, **style)
+            box = probe.get_window_extent(renderer).padded(5)
+            probe.remove()
+            far = abs(dx) > 20 or abs(dy) > 20
+            lead = line(px, py, *box.corners().mean(axis=0), 2) if far else []
+            lead = [d for d in lead if not box.overlaps(d)]  # the part outside the label
+            outside = _area(box) - _area(Bbox.intersection(box, frame))
+            cost = (cost_of([box]) + cost_of(lead)
+                    + 1000 * outside + 0.5 * np.hypot(dx, dy))  # nearer is better
+            if best is None or cost < best[0]:
+                best = (cost, spot, box, lead)
+        return best[1], best[2], best[3]
+
+    qstyle = dict(textcoords="offset points", color=ACCENT, fontsize=11,
+                  fontweight="bold", zorder=7)
+    (dx, dy, ha, va), qbox, _ = best_spot(
+        "your query", q_xy, QUERY_SPOTS,
+        [(d, 1) for d in dots.values()] + [(b, 1) for b in beams], qstyle)
+    ax.annotate("your query", q_xy, xytext=(dx, dy), ha=ha, va=va, **qstyle)
+
+    taken = [(disc(sx, sy, 17), 5), (qbox, 5)] + [(b, 1) for b in beams]
+    style = dict(textcoords="offset points", color=FG, fontsize=8.5, zorder=6,
+                 bbox=dict(boxstyle="round,pad=0.3", fc="#161b22", ec=ACCENT, alpha=0.85))
+    leader = dict(arrowstyle="-", color=ACCENT, lw=0.8, alpha=0.7, shrinkB=9)
+    for i in topk:
+        words = CORPUS[i][:42] + ("..." if len(CORPUS[i]) > 42 else "")
+        others = taken + [(d, 2 if j in topk else 1) for j, d in dots.items() if j != i]
+        (dx, dy, ha, va), box, lead = best_spot(words, doc_xy[i], LABEL_SPOTS, others, style)
+        ax.annotate(words, doc_xy[i], xytext=(dx, dy), ha=ha, va=va,
+                    arrowprops=leader if lead else None, **style)
+        taken += [(box, 5)] + [(d, 3) for d in lead]
+
+
 def draw(query, sims, order, doc_xy, pca, q_vec, index, total):
     # Normalise similarities to 0..1 for colour/size mapping.
     s_min, s_max = sims.min(), sims.max()
@@ -152,29 +258,22 @@ def draw(query, sims, order, doc_xy, pca, q_vec, index, total):
     sc = ax.scatter(doc_xy[:, 0], doc_xy[:, 1], s=90 + 320 * norm,
                     c=norm, cmap=CMAP, zorder=4, edgecolors=BG, linewidths=1.2)
 
-    # Label only the retrieved documents (keeps it clean).
-    for idx in topk:
-        label = CORPUS[idx][:42] + ("..." if len(CORPUS[idx]) > 42 else "")
-        ax.annotate(label, (doc_xy[idx, 0], doc_xy[idx, 1]),
-                    xytext=(8, 8), textcoords="offset points",
-                    color=FG, fontsize=8.5,
-                    bbox=dict(boxstyle="round,pad=0.3", fc="#161b22",
-                              ec=ACCENT, alpha=0.85), zorder=6)
-
-    # The query itself: a gold star.
+    # The query itself: a gold star. It and the retrieved documents are
+    # labelled last, once the layout is final (place_labels).
     ax.scatter([q_xy[0]], [q_xy[1]], marker="*", s=900, c=ACCENT,
                edgecolors="white", linewidths=1.5, zorder=7)
-    ax.annotate("  your query", (q_xy[0], q_xy[1]), color=ACCENT,
-                fontsize=11, fontweight="bold", zorder=7)
 
     ax.set_xticks([])
     ax.set_yticks([])
+    ax.margins(x=0.25, y=0.12)  # room for labels on documents near an edge
     for spine in ax.spines.values():
         spine.set_color(GRID)
-    cb = fig.colorbar(sc, ax=ax, fraction=0.035, pad=0.02)
+    # Under the plot, where it cannot collide with the ranking beside it.
+    cb = fig.colorbar(sc, ax=ax, orientation="horizontal", fraction=0.035, pad=0.03,
+                      aspect=45)
     cb.set_label("relevance to your question", color=FG, fontsize=9)
-    cb.ax.yaxis.set_tick_params(color=GRID)
-    plt.setp(cb.ax.get_yticklabels(), color=FG, fontsize=8)
+    cb.ax.xaxis.set_tick_params(color=GRID)
+    plt.setp(cb.ax.get_xticklabels(), color=FG, fontsize=8)
     cb.outline.set_edgecolor(GRID)
 
     # ===================== TOP-RIGHT: ranked similarity bars =============
@@ -182,15 +281,18 @@ def draw(query, sims, order, doc_xy, pca, q_vec, index, total):
     ax2.set_title("Retrieval ranking", color=FG, fontsize=12,
                   fontweight="bold", loc="left")
     show = order[:6]
-    labels = [CORPUS[i][:24] + "..." for i in show]
     vals = sims[show]
     colors = [ACCENT if i in topk else "#3b4252" for i in show]
     ypos = np.arange(len(show))[::-1]
-    ax2.barh(ypos, vals, color=colors, height=0.7)
-    for yp, v in zip(ypos, vals, strict=True):
+    ax2.barh(ypos, vals, color=colors, height=0.38)
+    # Each document's words sit above its bar, inside the panel, so a long
+    # one never spills into the plot beside it.
+    for yp, v, i in zip(ypos, vals, show, strict=True):
+        words = CORPUS[i] if len(CORPUS[i]) <= 50 else CORPUS[i][:48] + "..."
+        ax2.text(0, yp + 0.27, words, va="bottom", ha="left", color=FG, fontsize=8)
         ax2.text(v + 0.01, yp, f"{v:.2f}", va="center", color=FG, fontsize=8)
-    ax2.set_yticks(ypos)
-    ax2.set_yticklabels(labels, color=FG, fontsize=8)
+    ax2.set_yticks([])
+    ax2.set_ylim(-0.5, len(show) - 0.15)
     ax2.set_xlim(0, 1)
     ax2.tick_params(colors=FG)
     for spine in ax2.spines.values():
@@ -209,6 +311,8 @@ def draw(query, sims, order, doc_xy, pca, q_vec, index, total):
 
     fig.suptitle("SEMANTIC SPACE EXPLORER", color=ACCENT, fontsize=20,
                  fontweight="bold", x=0.012, ha="left", y=0.985)
+
+    place_labels(fig, ax, topk, doc_xy, q_xy)
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     path = OUT_DIR / f"rag_query_{index}.png"

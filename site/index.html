@@ -254,15 +254,19 @@
     <img src="visuals/rag_query_3.png" width="1944" height="992" loading="lazy"
          alt="The semantic space explorer for the question about humanity exploring other worlds. Two space documents and one about training data are linked to the question, and bars on the right rank the closest documents.">
     <figcaption>The question is the gold star. The beams run to the three documents retrieval
-      passes to the model, the bars rank the closest documents by similarity, and the panel
-      below them is the exact context the model receives.</figcaption>
+      passes to the model, the bars rank the closest documents by their real similarity, and
+      the panel below them is the exact context the model receives. The flattened picture keeps
+      about 22% of the variance in the full vectors, so distances on screen are only a rough
+      guide.</figcaption>
   </figure>
   <p>
     This question shows retrieval's main pitfall. “Tell me about humanity exploring other
     worlds” finds two space documents and then, in third place, “Training on more data usually
-    helps a model generalise better”, at a similarity of 0.20. Top-k retrieval always returns k
-    results, relevant or not. A low score is the sign that a result is filler, and real systems
-    set a minimum similarity as well as a k.
+    helps a model generalise better”, at a similarity of 0.20. Fourth, just behind it at 0.19
+    and so left out, is a relevant sentence about rockets. Top-k retrieval always returns k
+    results, relevant or not, and no minimum similarity fixes this case: any cut-off high enough
+    to drop the filler drops the rocket sentence too. Putting them in the right order takes a
+    better embedding model or a re-ranking step.
   </p>
   <p>
     The example questions share almost no words with the documents they match, which shows this
@@ -303,11 +307,10 @@ pytest</code></pre>
   </ul>
   <h3>Semantic space explorer</h3>
   <ul>
-    <li>Add the minimum-similarity cut-off described above, and show it dropping the 0.20 filler
-      result.</li>
-    <li>Show how faithful the picture is: retrieval uses the full 384-dimensional vectors, so
-      closeness on screen is only approximate.</li>
-    <li>Add keyword search alongside the embeddings, and a re-ranking step.</li>
+    <li>Add a re-ranking step, and keyword search alongside the embeddings, and check whether
+      they put the rocket sentence ahead of the filler.</li>
+    <li>Compare the PCA picture, which keeps about 22% of the variance, with a non-linear
+      projection such as UMAP.</li>
     <li>Python 3.15 for the explorer, once ONNX Runtime publishes wheels for it.</li>
   </ul>
 </section>

@@ -67,15 +67,23 @@ python rag_visual.py --no-show    # saves the images only
 | Side bars | the similarity scores, ranked |
 | Bottom panel | the exact context the model would receive |
 
+The picture is a flattening: its two axes keep about 22% of the variance in the
+384-dimensional vectors, so distances on screen are only a rough guide.
+Retrieval uses the full vectors, and the bars show its real scores.
+
 The example questions share almost no words with the documents they match, which
 shows this is search by meaning rather than by keyword.
 
 One of them also shows retrieval's main pitfall. *"Tell me about humanity
 exploring other worlds"* finds two space documents and then, in third place,
-*"Training on more data usually helps a model generalise better"* — at a
-similarity of 0.20, well below the others. Top-k retrieval always returns k
-results, relevant or not; a low score is the sign that a result is filler, and
-real systems set a minimum similarity as well as a k.
+*"Training on more data usually helps a model generalise better"*, at a
+similarity of 0.20. Fourth, just behind it at 0.19 and so left out, is a
+relevant one: *"Rockets burn liquid oxygen and hydrogen to escape Earth's
+gravity."* Top-k retrieval always returns k results, relevant or not, and no
+minimum similarity can fix this case: the filler scores higher than the rocket
+sentence, so any cut-off high enough to drop the filler drops the rocket
+sentence too. Putting them in the right order takes a better embedding model or
+a re-ranking step.
 
 Images for every example question are saved to `visuals/`.
 
@@ -122,14 +130,11 @@ above. CI runs them on Linux, Windows and macOS.
 
 **Semantic space explorer**
 
-- Add the minimum-similarity cut-off described above, and show it dropping the
-  0.20 filler result.
-- Show how faithful the picture is. Retrieval uses the full 384-dimensional
-  vectors, but the picture is a PCA flattening to 2D, so closeness on screen is
-  only approximate. Reporting how much of the variance the two axes keep, and
-  comparing a non-linear projection such as UMAP, would make that visible.
-- Add keyword search alongside the embeddings (hybrid retrieval) and a
-  re-ranking step, two common upgrades in production RAG systems.
+- Add a re-ranking step, and keyword search alongside the embeddings (hybrid
+  retrieval), and check whether they put the rocket sentence ahead of the
+  filler.
+- Compare the PCA picture, which keeps about 22% of the variance, with a
+  non-linear projection such as UMAP.
 
 **Python 3.15**
 

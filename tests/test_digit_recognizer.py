@@ -68,6 +68,16 @@ def test_training_is_reproducible_and_reaches_the_readme_accuracy() -> None:
     assert again["test_accuracy"] == first["test_accuracy"]
 
 
+def test_seed_selects_a_reproducible_split_and_initialisation() -> None:
+    first = dr.train(epochs=1, log=lambda message: None, seed=43)
+    again = dr.train(epochs=1, log=lambda message: None, seed=43)
+    default = dr.train(epochs=1, log=lambda message: None)
+    assert np.array_equal(first["X_test"], again["X_test"])
+    assert np.array_equal(first["net"].W1, again["net"].W1)
+    assert not np.array_equal(first["X_test"], default["X_test"])
+    assert not np.array_equal(first["net"].W1, default["net"].W1)
+
+
 def test_cross_entropy_of_a_confident_correct_prediction_is_near_zero() -> None:
     Y = dr.one_hot(np.array([1]), 3)
     assert dr.cross_entropy(np.array([[0.0, 1.0, 0.0]]), Y) == pytest.approx(0.0, abs=1e-8)

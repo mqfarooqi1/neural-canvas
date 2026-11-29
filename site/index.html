@@ -223,7 +223,8 @@
   <p>
     A two-layer network, written by hand in NumPy with no machine-learning framework, learns to
     read them. It trains in under a second on a laptop CPU and gets 97.5% of the held-out
-    images right: 351 of 360.
+    images right with the default seed: 351 of 360. Across five seeds, accuracy averaged
+    97.83% and ranged from 97.22% to 98.33%.
   </p>
   <div class="table-scroll">
     <table class="fit">
@@ -278,6 +279,7 @@
   <h2>Run it yourself</h2>
   <pre><code>pip install -r requirements.txt
 python digit_recognizer.py        # train the network and score it
+python digit_recognizer.py --seeds 42 43 44 45 46
 python rag_visual.py --no-show    # draw the retrieval pictures into visuals/</code></pre>
   <p>
     Python 3.11 to 3.14. The digit recognizer needs nothing downloaded. The retrieval pictures
@@ -297,8 +299,6 @@ pytest</code></pre>
   <h2>Future scope</h2>
   <h3>Digit recognizer</h3>
   <ul>
-    <li>Report accuracy over several random seeds, not just one, so the 97.5% comes with a
-      spread.</li>
     <li>Show all 9 test digits it gets wrong, and a confusion matrix of the digits it mixes
       up.</li>
     <li>Add the next pieces by hand, each measured against the current network: momentum or

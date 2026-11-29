@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Neural Canvas">
+  <title>Neural Canvas</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e0559f"/>
+      <stop offset="1" stop-color="#861a5a"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <rect x="17.3" y="12.4" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.0625"/>
+  <rect x="22.2" y="12.4" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.625"/>
+  <rect x="27.1" y="12.4" width="4.3" height="4.3" rx="0.8" fill="#ffffff"/>
+  <rect x="32" y="12.4" width="4.3" height="4.3" rx="0.8" fill="#ffffff"/>
+  <rect x="36.9" y="12.4" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.6875"/>
+  <rect x="17.3" y="17.3" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.3125"/>
+  <rect x="22.2" y="17.3" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.625"/>
+  <rect x="27.1" y="17.3" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.5"/>
+  <rect x="32" y="17.3" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.75"/>
+  <rect x="36.9" y="17.3" width="4.3" height="4.3" rx="0.8" fill="#ffffff"/>
+  <rect x="41.8" y="17.3" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.25"/>
+  <rect x="27.1" y="22.2" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.0625"/>
+  <rect x="32" y="22.2" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.625"/>
+  <rect x="36.9" y="22.2" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.875"/>
+  <rect x="27.1" y="27.1" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.375"/>
+  <rect x="32" y="27.1" width="4.3" height="4.3" rx="0.8" fill="#ffffff"/>
+  <rect x="36.9" y="27.1" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.25"/>
+  <rect x="27.1" y="32" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.4375"/>
+  <rect x="32" y="32" width="4.3" height="4.3" rx="0.8" fill="#ffffff"/>
+  <rect x="36.9" y="32" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.3125"/>
+  <rect x="27.1" y="36.9" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.0625"/>
+  <rect x="32" y="36.9" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.75"/>
+  <rect x="36.9" y="36.9" width="4.3" height="4.3" rx="0.8" fill="#ffffff"/>
+  <rect x="41.8" y="36.9" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.25"/>
+  <rect x="22.2" y="41.8" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.125"/>
+  <rect x="27.1" y="41.8" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.25"/>
+  <rect x="32" y="41.8" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.5625"/>
+  <rect x="36.9" y="41.8" width="4.3" height="4.3" rx="0.8" fill="#ffffff"/>
+  <rect x="41.8" y="41.8" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.25"/>
+  <rect x="17.3" y="46.7" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.0625"/>
+  <rect x="22.2" y="46.7" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.9375"/>
+  <rect x="27.1" y="46.7" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.875"/>
+  <rect x="32" y="46.7" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.6875"/>
+  <rect x="36.9" y="46.7" width="4.3" height="4.3" rx="0.8" fill="#ffffff" opacity="0.25"/>
+</svg>

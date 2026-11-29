@@ -4,6 +4,8 @@
 ![Python 3.11 to 3.14](https://img.shields.io/badge/python-3.11%E2%80%933.14-blue.svg)
 ![MIT licence](https://img.shields.io/badge/License-MIT-blue.svg)
 
+**Website:** [mqfarooqi1.github.io/neural-canvas](https://mqfarooqi1.github.io/neural-canvas/)
+
 Two small machine-learning demos built from first principles, with every step
 written out so you can see how it works:
 
